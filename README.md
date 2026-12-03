@@ -67,9 +67,9 @@ lines plus summary sheets). The SKU import accepts an optional `type` column (`c
 
 ## 4e. Receipts and targets
 
-- **Receipts**: every sale is a transaction with its own receipt. On the Sales tab the promoter picks brand and pack
-  size, enters units, photographs the receipt (*Photo* opens the camera, *Gallery* picks an existing image) and taps
-  *Add sale*. Photos are shrunk on the phone (≤1600 px JPEG, ~150–400 KB), queued offline and uploaded with the
+- **Receipts**: every sale is a transaction with a receipt. On the Sales tab the promoter adds one line per brand and
+  pack size (*Add line*), as many as the receipt covers, photographs the receipt (*Photo* opens the camera, *Gallery* picks an existing image) and taps
+  *Save sales*; each line becomes its own sale record sharing that receipt (today's list groups them). Photos are shrunk on the phone (≤1600 px JPEG, ~150–400 KB), queued offline and uploaded with the
   outbox. Settings → *Require a receipt for every sale* (on by default) blocks sales without one. Admin → Sales
   shows one row per sale with a receipt viewer; the Excel export carries a link per receipt. Images are stored in
   Postgres; at ~300 KB each, 10,000 receipts ≈ 3 GB, so move to object storage (e.g. Vercel Blob) if volume grows.

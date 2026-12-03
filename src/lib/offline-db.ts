@@ -3,7 +3,8 @@
 export type Cell = { price: string; na: boolean }
 export type CellMap = Record<string, Cell>
 export type Ping = { kind: 'login' | 'heartbeat' | 'save' | 'submit'; lat: number; lng: number; accuracyM: number | null; speedMps: number | null; headingDeg: number | null; altitudeM: number | null; battery: number | null; online: boolean; capturedAt: string }
-export type SaleTxLocal = { clientId: string; skuId: string; brandId: string; quantity: number; unitPrice: string | null; note?: string; capturedAt: string; receipt: ReceiptBlob | null }
+/** `receipt` carries the photo; lines of the same bulk sale carry only `receiptRef` (the receipt's clientId) to avoid re-sending it. */
+export type SaleTxLocal = { clientId: string; skuId: string; brandId: string; quantity: number; unitPrice: string | null; note?: string; capturedAt: string; receipt: ReceiptBlob | null; receiptRef?: string }
 export type ReceiptBlob = { clientId: string; mime: string; data: string; bytes: number; width: number; height: number; capturedAt: string; note?: string }
 export type QueueItem = { key: string; userId: string; date: string; cells: CellMap; sales?: SaleTxLocal[]; submit: boolean; pings: Ping[]; updatedAt: number; lastError?: string }
 

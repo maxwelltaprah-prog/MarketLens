@@ -18,6 +18,7 @@ export const saleTxSchema = z.object({
   note: z.string().max(200).optional(),
   capturedAt: z.string().datetime(),
   receipt: z.lazy(() => receiptSchema).nullable().optional(),
+  receiptRef: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),   // reuse a receipt already uploaded (bulk sale)
 })
 export type SaleTx = z.infer<typeof saleTxSchema>
 
@@ -61,13 +62,17 @@ export async function saveSales(user: { id: string; outletId: string | null }, d
   let saved = 0
   for (const it of items) {
     if (!ok.has(`${it.skuId}:${it.brandId}`)) continue
-    if (s.requireReceipt && !it.receipt) return { ok: false, error: 'Every sale needs a receipt or invoice photo.', permanent: true }
+    if (s.requireReceipt && !it.receipt && !it.receiptRef) return { ok: false, error: 'Every sale needs a receipt or invoice photo.', permanent: true }
     let receiptId: string | null = null
     if (it.receipt) {
       const r = await saveReceipts(user, date, [it.receipt], fix)
       if (!r.ok) return r
-      const [row] = await db.select({ id: receipts.id }).from(receipts).where(and(eq(receipts.promoterId, user.id), eq(receipts.clientId, it.receipt.clientId)))
+    }
+    const ref = it.receipt?.clientId ?? it.receiptRef
+    if (ref) {
+      const [row] = await db.select({ id: receipts.id }).from(receipts).where(and(eq(receipts.promoterId, user.id), eq(receipts.clientId, ref)))
       receiptId = row?.id ?? null
+      if (!receiptId && s.requireReceipt) return { ok: false, error: 'The receipt for this sale has not arrived yet.', permanent: false }  // retry on next push
     }
     const price = it.unitPrice && Number(it.unitPrice) > 0 ? Number(it.unitPrice).toFixed(2) : null
     const ins = await db.insert(sales).values({ outletId: user.outletId, promoterId: user.id, saleDate: date, skuId: it.skuId, brandId: it.brandId, quantity: it.quantity, unitPrice: price, receiptId, clientId: it.clientId, note: it.note ?? null, geoLat: fix?.lat ?? null, geoLng: fix?.lng ?? null, capturedAt: new Date(it.capturedAt), updatedAt: now })
@@ -88,7 +93,10 @@ export async function updateSale(user: { id: string }, id: string, patch: { quan
 }
 export async function deleteSale(user: { id: string }, id: string) {
   const [row] = await db.delete(sales).where(and(eq(sales.id, id), eq(sales.promoterId, user.id), eq(sales.saleDate, todayISO()))).returning({ receiptId: sales.receiptId })
-  if (row?.receiptId) await db.delete(receipts).where(eq(receipts.id, row.receiptId))
+  if (row?.receiptId) {
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(sales).where(eq(sales.receiptId, row.receiptId))
+    if (n === 0) await db.delete(receipts).where(eq(receipts.id, row.receiptId))   // last line of a bulk sale takes the receipt with it
+  }
   return !!row
 }
 

@@ -11,7 +11,7 @@
  *  - The page writes unsynced prices into IndexedDB ("outbox"). When the device regains connectivity, the browser
  *    fires the "ml-outbox" sync event even if the app is closed, and we replay the outbox to /api/capture/sync.
  */
-const VERSION = 'v7'
+const VERSION = 'v8'
 const STATIC = `ml-static-${VERSION}`
 const PAGES = `ml-pages-${VERSION}`
 const OFFLINE_URL = '/offline.html'
@@ -61,6 +61,11 @@ self.addEventListener('fetch', (e) => {
 })
 
 /* ---- Outbox replay (shared IndexedDB with the page) ---- */
+function pickSales(xs) { // mirror of sync-client.pickSales: ≤3 photos per request, bulk lines travel with their receipt
+  const out = []; let photos = 0
+  for (const x of xs) { const own = !!x.receipt; if (own && photos >= 3) break; out.push(x); if (own) photos++; if (out.length >= 40) break }
+  return out
+}
 function openDb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('marketlens', 1)
@@ -78,7 +83,7 @@ async function replayOutbox() {
   const res = await fetch('/api/capture/sync', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'content-type': 'application/json', 'x-requested-with': 'marketlens-sw' },
-    body: JSON.stringify({ items: items.map((i) => ({ userId: i.userId, date: i.date, cells: i.cells, sales: (i.sales || []).slice(0, 3), submit: i.submit, pings: (i.pings || []).slice(0, 300) })) }),
+    body: JSON.stringify({ items: items.map((i) => ({ userId: i.userId, date: i.date, cells: i.cells, sales: pickSales(i.sales || []), submit: i.submit, pings: (i.pings || []).slice(0, 300) })) }),
   })
   if (!res.ok) throw new Error('sync failed ' + res.status)
   const { results } = await res.json()
@@ -91,7 +96,7 @@ async function replayOutbox() {
       if (!fresh) continue
       const cells = {}
       for (const [k, v] of Object.entries(fresh.cells)) if (!it.cells[k] || JSON.stringify(it.cells[k]) !== JSON.stringify(v)) cells[k] = v
-      const sentSales = (it.sales || []).slice(0, 3).map((x) => x.clientId)
+      const sentSales = pickSales(it.sales || []).map((x) => x.clientId)
       const sl = (fresh.sales || []).filter((x) => !sentSales.includes(x.clientId))
       const submit = r.submitted ? false : fresh.submit
       const pings = (fresh.pings || []).slice(Math.min(300, (it.pings || []).length))

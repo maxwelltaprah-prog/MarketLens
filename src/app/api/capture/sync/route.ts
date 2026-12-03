@@ -11,7 +11,7 @@ import { isSameOrigin, logSecurity, memoryLimit, clientIp, userAgent } from '@/l
 export const dynamic = 'force-dynamic'
 
 const bodySchema = z.object({
-  items: z.array(z.object({ userId: z.string().uuid(), date: z.iso.date(), cells: cellsSchema, sales: z.array(saleTxSchema).max(5).default([]), submit: z.boolean(), pings: z.array(pingSchema).max(300).default([]) })).max(60),
+  items: z.array(z.object({ userId: z.string().uuid(), date: z.iso.date(), cells: cellsSchema, sales: z.array(saleTxSchema).max(40).default([]), submit: z.boolean(), pings: z.array(pingSchema).max(300).default([]) })).max(60),
 })
 
 export async function POST(req: Request) {
